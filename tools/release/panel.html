@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KohakuMossTrainer 发版面板</title>
+<style>
+  :root {
+    --bg: #0f141b;
+    --card: #161d27;
+    --line: #273244;
+    --text: #e6edf5;
+    --muted: #8fa3b8;
+    --accent: #4c9aff;
+    --accent-2: #32c48d;
+    --danger: #ef6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 20px 40px;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.6 "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+  }
+  .info { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 18px; font-size: 13px; }
+  .info div span { color: var(--muted); }
+  .info b { font-weight: 600; }
+  .notice { margin-top: 12px; padding: 8px 10px; border-radius: 6px; font-size: 13px; display: none; }
+  .notice.warn { display: block; background: rgba(239, 107, 107, .12); color: #ffb3b3; border: 1px solid rgba(239, 107, 107, .35); }
+  .notice.hint { display: block; background: rgba(76, 154, 255, .10); color: #b7d4ff; border: 1px solid rgba(76, 154, 255, .3); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  button {
+    padding: 9px 16px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: var(--accent);
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  button.secondary { background: transparent; border-color: var(--line); color: var(--text); }
+  button.primary-2 { background: var(--accent-2); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  pre {
+    margin: 0;
+    min-height: 260px;
+    max-height: 48vh;
+    overflow: auto;
+    background: #0b1016;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font: 12px/1.55 Consolas, "Cascadia Mono", monospace;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .hints { color: var(--muted); font-size: 13px; margin: 0; padding-left: 18px; }
+  .hints li { margin: 4px 0; }
+  code { color: #bfe3ff; background: rgba(76, 154, 255, .12); padding: 1px 5px; border-radius: 4px; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f4f6fa; --card: #fff; --line: #dbe2ec; --text: #1d2733; --muted: #5f7085; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>KohakuMossTrainer 发版面板</h1>
+  <div class="sub">打包更新包 / 完整包 → 上传 GitHub Release（凭据取自本机 git 凭据管理器）</div>
+
+  <div class="card">
+    <div class="info">
+      <div><span>目标仓库</span><br><b id="repoText">--</b></div>
+      <div><span>当前分支</span><br><b id="branchText">--</b></div>
+      <div><span>pyproject 版本</span><br><b id="versionText">--</b></div>
+      <div><span>更新包</span><br><b id="updateZipText">--</b></div>
+      <div><span>完整包</span><br><b id="fullZipText">--</b></div>
+      <div><span>工作区</span><br><b id="dirtyText">--</b></div>
+    </div>
+    <div class="notice hint" id="busyNotice">正在执行打包/上传任务…</div>
+    <div class="notice warn" id="warnNotice"></div>
+  </div>
+
+  <div class="card actions">
+    <button id="btnPackUpdate" class="secondary">① 打包更新包</button>
+    <button id="btnUploadUpdate">② 上传更新包（<span id="tagUpdate">--</span>）</button>
+    <button id="btnPackFull" class="secondary">③ 打包完整包</button>
+    <button id="btnUploadFull" class="primary-2">④ 上传完整包</button>
+  </div>
+
+  <div class="card">
+    <pre id="log">准备就绪。</pre>
+  </div>
+
+  <div class="card">
+    <ul class="hints">
+      <li>流程：改 <code>pyproject.toml</code> 的 <code>[project].version</code> → 提交并推送 → 打包 → 上传（tag 自动取 <code>v版本号</code>）。</li>
+      <li>更新包：<code>src/ scripts/ configs/{data,heal,moss,sample}/ webui/</code> + 启动脚本与根级元数据，适合覆盖更新已有安装。</li>
+      <li>完整包：更新包 + <code>docs/ tests/ examples/ tools/ .github/</code> 等完整仓库内容。</li>
+      <li>两个包都不含 <code>.venv</code>（3.8 GB，且 Windows 启动器与 editable 路径写死绝对路径，换目录不可用；依赖请按 <code>docs/guides/install.md</code> 用 uv 安装），也不含 <code>configs/user/ runs/ .git/</code>。</li>
+      <li>上传仓库默认取 <code>git remote origin</code>；可用环境变量 <code>RELEASE_REPO=owner/repo</code> 覆盖后再启动面板。</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let state = null;
+
+  function logLine(line) {
+    const box = $('log');
+    const text = String(line).split(/\r/).filter(Boolean).pop() || String(line);
+    if (!text) return;
+    const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 24;
+    box.textContent += (box.textContent ? '\n' : '') + text;
+    if (atBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  function setBusy(busy) {
+    for (const id of ['btnPackUpdate', 'btnUploadUpdate', 'btnPackFull', 'btnUploadFull']) {
+      $(id).disabled = busy || !state || !state.repo;
+    }
+    $('busyNotice').className = 'notice ' + (busy ? 'hint' : 'hint');
+    $('busyNotice').style.display = busy ? 'block' : 'none';
+  }
+
+  async function refresh() {
+    const res = await fetch('/api/release-tools/status', { cache: 'no-store' });
+    state = await res.json();
+    $('repoText').textContent = state.repo || '未识别';
+    $('branchText').textContent = state.branch || '--';
+    $('versionText').textContent = state.version ? 'v' + state.version : '--';
+    $('updateZipText').textContent = state.updateZip
+      ? state.updateZip.name + '（' + new Date(state.updateZip.packedAt).toLocaleString() + '）' : '未打包';
+    $('fullZipText').textContent = state.fullZip
+      ? state.fullZip.name + '（' + new Date(state.fullZip.packedAt).toLocaleString() + '）' : '未打包';
+    $('dirtyText').textContent = state.dirty === null ? '未知' : (state.dirty ? '有未提交改动' : '干净');
+    $('tagUpdate').textContent = state.version ? 'v' + state.version : '--';
+
+    const warns = [];
+    if (!state.repo) warns.push('未识别 GitHub 仓库：请把 git remote origin 指向你的仓库，或用 RELEASE_REPO=owner/repo 重启面板。');
+    if (state.repo && state.repo.toLowerCase().startsWith('kohakublueleaf/')) {
+      warns.push('当前 origin 看起来指向上游仓库（' + state.repo + '）；如果没有写权限，请先把 origin 改成你的仓库或设置 RELEASE_REPO。');
+    }
+    if (state.packagedVersion && state.version && state.packagedVersion !== state.version) {
+      warns.push('dist 里的包是旧版本 ' + state.packagedVersion + '，当前 pyproject 版本是 ' + state.version + '，请重新打包。');
+    }
+    if (state.updateZip && state.version && !state.updateZip.name.includes('-' + state.version + '.zip')) {
+      warns.push('dist 里的更新包文件名与当前版本 ' + state.version + ' 不一致，请重新打包。');
+    }
+    $('warnNotice').className = 'notice ' + (warns.length ? 'warn' : 'hint');
+    $('warnNotice').style.display = warns.length ? 'block' : 'none';
+    $('warnNotice').textContent = warns.join(' ');
+    setBusy(Boolean(state.busy));
+  }
+
+  async function pack(full) {
+    setBusy(true);
+    $('log').textContent = '';
+    logLine((full ? '开始打包更新包 + 完整包…' : '开始打包更新包…'));
+    try {
+      const res = await fetch('/api/release-tools/package' + (full ? '?full=1' : ''), { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        logLine('失败：' + (data.error || res.status));
+      } else {
+        for (const line of data.output || []) logLine(line);
+        logLine(data.ok ? '打包完成。' : '打包失败，请看上面的日志。');
+      }
+    } catch (err) {
+      logLine('请求失败：' + err.message);
+    }
+    await refresh();
+  }
+
+  function upload(full) {
+    if (!state || !state.version) return;
+    const tag = 'v' + state.version;
+    if (!confirm('确定把 ' + (full ? '更新包 + 完整包' : '更新包') + ' 上传到 ' + state.repo + ' 的 Release ' + tag + ' 吗？')) return;
+    setBusy(true);
+    logLine('开始上传到 ' + state.repo + ' @ ' + tag + ' …');
+    const es = new EventSource('/api/release-tools/upload?tag=' + encodeURIComponent(tag) + (full ? '&full=1' : ''));
+    es.onmessage = (ev) => {
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch { return; }
+      if (msg.type === 'line') logLine(msg.text);
+      else if (msg.type === 'done' || msg.type === 'error') {
+        logLine(msg.text);
+        es.close();
+        refresh();
+      }
+    };
+    es.onerror = async () => {
+      es.close();
+      logLine('上传连接中断，请查看日志并重试。');
+      await refresh();
+    };
+  }
+
+  $('btnPackUpdate').onclick = () => pack(false);
+  $('btnPackFull').onclick = () => pack(true);
+  $('btnUploadUpdate').onclick = () => upload(false);
+  $('btnUploadFull').onclick = () => upload(true);
+
+  refresh().catch((err) => logLine('初始化失败：' + err.message));
+  setInterval(() => { if (!state || !state.busy) refresh().catch(() => {}); }, 4000);
+</script>
+</body>
+</html>
