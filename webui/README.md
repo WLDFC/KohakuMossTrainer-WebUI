@@ -1,9 +1,11 @@
 # KohakuMossTrainer-WebUI 维护说明
 
 本目录是**独立于上游仓库的本地 WebUI 层**：`webui/`、三个 `start_webui*` 脚本、`install_deps.bat`
-和 `tools/release/` 都是未跟踪文件（`git status` 里显示 `??`），`git pull` 更新上游时不会被改动，也不会冲突。
-动过的已跟踪文件只有 `.gitignore`（加了一行 `webui/assets/build_id.txt`，尚未提交）和根 `README.md`
-的安装段。仓库根目录的 `.mimosa/` 是本机安全扫描工具生成的，`dist/` 是发版打包产物（已 gitignore），都不属于 WebUI。
+和 `tools/release/` 现已全部提交进本仓库（2026-12-31 起仓库是独立的公开 GitHub 仓库
+`WLDFC/KohakuMossTrainer-WebUI`，`origin` 指向它，历史为单提交 `526fd12` + `9226d26`，不再从上游 `git pull`；
+上游英文说明存档在 `docs/upstream-README.md`，README 配图在 `docs/assets/`）。
+`.gitignore` 排除了 `webui/assets/build_id.txt`、`.mimosa/`（本机安全扫描工具生成）与 `.screenshots/`；
+`dist/` 是发版打包产物（已 gitignore），都不属于 WebUI。
 
 本文对 Gradio 行为的描述基于 2026-12 在 gradio 6.33.0、tensorboard 2.22.0 上的实测，升级后值得复核。
 
@@ -30,7 +32,8 @@
 
 虚拟环境：仓库根目录 `.venv`（Python 3.12，由 uv 管理、没有 pip）。WebUI 额外依赖 `gradio`、`pandas`，
 以及可选的 `tensorboard`（没装时只是「训练监控」页的 TensorBoard 按钮不可用，自检里是一条提醒）。
-装包用 `uv pip install --python .venv\Scripts\python.exe <包名>`。
+`install_deps.bat`（`scripts/install/install.ps1` 末尾）已自动安装这三个包，重跑一次即可补齐；
+手动装包用 `uv pip install --python .venv\Scripts\python.exe <包名>`。
 
 ## 启动与验证
 
@@ -566,14 +569,15 @@ WebUI 不 import 训练框架内部模块，只依赖以下命令行与文件契
 | 开发模式（监视哪些文件、重启、刷新时机） | `webui/dev.py` |
 | 发版打包范围、上传 GitHub Release、发版面板 | `tools/release/make-update-package.js`（`UPDATE_DIRS` / `UPDATE_ROOT_FILES` / `LOCAL_*` / `REQUIRED`）、`release-upload.js`、`release-common.js`、`serve.js` + `panel.html`；安装脚本入口 `install_deps.bat` |
 
-## 安装与发版（2026-12-29）
+## 安装与发版（2026-12-31 更新）
 
 本机除 WebUI 外还加了两样发版相关的东西，都不属于训练框架：
 
 - **`install_deps.bat`**（仓库根）：双击后用 PowerShell 调 `scripts\install\install.ps1`（检测 GPU/驱动 →
   选 cu130/cu128/cu126/xpu/cpu → 建 `.venv`（Python 3.12）→ 装 torch 与 `-e ".[cuda]"` / `[xpu]` →
-  `kohakumoss-doctor`），结束时 `pause` 保留结果、失败时显示退出码与文档路径。内容纯 ASCII、CRLF。
-  它只是包装，不重复安装逻辑；已存在 `.venv` 时复用并更新依赖，不删除 `configs/user` / `runs` / 数据集。
+  装 WebUI 依赖 `gradio pandas tensorboard` → `kohakumoss-doctor`），结束时 `pause` 保留结果、失败时显示退出码与文档路径。
+  内容纯 ASCII、CRLF。它只是包装，不重复安装逻辑；已存在 `.venv` 时复用并更新依赖，不删除 `configs/user` / `runs` / 数据集。
+  2026-12-31 在 `install.ps1` 末尾补了 WebUI 依赖安装（之前要用户手动 `uv pip install gradio pandas tensorboard`）。
 - **`tools/release/`**（拷贝自 lumen-light 并发版适配）：`make-update-package.js` / `release-upload.js` /
   `serve.js` / `panel.html` / `release-common.js` / `release-panel.bat`。
   - 面板：双击 `release-panel.bat` 或 `node tools/release/serve.js`，地址 `http://127.0.0.1:8130`
@@ -583,16 +587,22 @@ WebUI 不 import 训练框架内部模块，只依赖以下命令行与文件契
     - `kohakumoss-update-<版本>.zip`：`src/`、`scripts/`、`configs/{data,heal,moss,sample}/`、`webui/`、
       `start_webui*`、`install_deps.bat`，以及根级 `pyproject.toml` / `setup.py` / `MANIFEST.in` /
       `README.md` / `LICENSE`；
-    - `kohakumoss-full-<版本>.zip`（`--full`）：更新包 + git 跟踪的其余文件（`docs/`、`tests/`、`examples/`、
-      `.github/` 等）+ `tools/release/`；
+    - `kohakumoss-full-<版本>.zip`（`--full`）：更新包 + git 跟踪的其余文件（`docs/` 含 `docs/assets/` 配图、`tests/`、
+      `examples/`、`.github/` 等）+ `tools/release/`；
     - `version.json`：版本 / 仓库 / 下载直链 / SHA256（流式计算）/ 文件数。
-  - 两个包都**不含** `.venv`（3.8 GB，且 Windows 启动器与 editable `.pth` 写死绝对路径，换目录/机器不可用；
+  - 两个包都**不含** `.venv`（3.74 GB，且 Windows 启动器与 editable `.pth` 写死绝对路径，换目录/机器不可用；
     依赖由用户跑安装脚本装）、`configs/user/`、`runs/`、`.git/`、`.mimosa/`、`.screenshots/`、`__pycache__`、
-    `*.egg-info`、权重/数据文件。
+    `*.egg-info`、权重/数据文件（`release-common.js` 的 `SKIP_DIRS` 已含 `.mimosa` / `.screenshots`，子目录里的同名目录也会被排除）。
   - 上传：`release-upload.js <tag> <file...> [--replace]`；凭据取自 git 凭据管理器（或 `GITHUB_TOKEN`），
     仓库默认 `git remote origin`，可用 `RELEASE_REPO=owner/repo` 或 `--repo` 覆盖；`target_commitish` 取当前分支。
-    当前 `origin` 仍指向上游 `KohakuBlueleaf/KohakuMossTrainer`，上传前先改到自己的仓库；用 `v*` 标签创建
-    Release 会触发仓库里的 `.github/workflows/release.yml`（监听 `v*`），留意是否需要调整。
+    实测 `release-upload.js` 上传大文件时遇到过 GitHub `408 Upload body timed out`，改用
+    `gh release upload <tag> dist/*.zip dist/version.json -R <owner>/<repo> --clobber` 成功。
+  - 2026-12-31 上架状态：`origin` = `https://github.com/WLDFC/KohakuMossTrainer-WebUI.git`（公开仓库，中文 About
+    描述，topics：moss-image / lora / gradio / webui / finetuning）；仓库历史重写为单提交（`526fd12` 初始提交 +
+    `9226d26` 安装脚本更新），**不能再 `git pull` 上游**，只能手动合并；`v0.1.0` Release 已发布（update / full /
+    version.json 三个附件）。`.github/workflows/release.yml`（监听 `v*`，上游的 PyPI 发布流程）已
+    `gh workflow disable`（`disabled_manually`），否则打 tag 会触发它并留下失败的 `pypi` deployment
+    （用 `DELETE /repos/<owner>/<repo>/deployments/<id>` 清掉过）。
   - 启动器文件名用 ASCII 的 `release-panel.bat`（不用中文名），避免 Windows bsdtar 往 zip 写 GBK 文件名在
     非中文环境乱码。
 
@@ -676,8 +686,8 @@ TensorBoard：
 > 要改参数说明时再读 `webui/help_text.py`。
 >
 > - **改动范围**：不要修改训练框架源码；WebUI 的所有改动限制在 `webui/` 与启动脚本
->   （`start_webui*.bat/ps1`）内；发版/安装相关的改动限制在 `install_deps.bat`、`tools/release/`
->   和根 `README.md` 的安装说明内。
+>   （`start_webui*.bat/ps1`）内；发版/安装相关的改动限制在 `install_deps.bat`、`scripts/install/install.ps1`、
+>   `tools/release/` 和根 `README.md` 的安装说明内。
 > - **改动前后**：改之前先跑 `km.selfcheck()` 与 `app.build()`；改完用
 >   `KM_WEBUI_BROWSER=0 KM_WEBUI_PORT=78xx` 启动并 `curl http://127.0.0.1:78xx/` 验证返回 200。
 > - **这个工作区同时是用户正在用的**：动手前先用 `netstat -ano` 看 7860（WebUI）和 6006（TensorBoard）
@@ -712,6 +722,13 @@ TensorBoard：
 >   不含 `.venv` / `configs/user` / 缓存 / `.git`）、SHA256 与 `version.json` 一致；面板 `/`、
 >   `/api/release-tools/status`、`/api/release-tools/package` 与非法 tag 返回 400 已验证；测试产物已清理。
 >   `install_deps.bat` 未实际执行（会联网改动 `.venv`）。
+>   2026-12-31 已实测/已完成：训练监控状态行加「秒/步」（`km._seconds_per_step`，用现有 my-lora 数据验证输出
+>   `6.56 秒/步`）；非本界面启动的训练日志兜底（`km.log_tail()` 读 `runs/moss/<run>/log.txt` 尾 400 行）；
+>   Gallery 4 列方形格子 + `object-fit: contain` + 去掉滚动条（`app.build()` 通过、测试实例 200 含新 CSS 规则）；
+>   `install.ps1` 末尾新增 `gradio pandas tensorboard` 安装步骤（PowerShell 语法解析通过、`uv pip install`
+>   实测可执行、update 包内 `install.ps1` 已含 `webui deps install`）；仓库迁移到独立 GitHub 仓库
+>   `WLDFC/KohakuMossTrainer-WebUI` 并发布 `v0.1.0`（打包内容、Release 附件、Contributors、deployment 清理已核对）；
+>   图片从 `image/` 移到 `docs/assets/` 并在根 README 的「界面预览」引用。
 > - **不要为了测试去触发「缓存文本」「缓存潜变量」「开始训练」**：它们会占用用户的显卡，缓存还会写进用户的数据集目录
 >   （`<数据集>/cache/`）。要测先问用户。
 > - **按钮绑定了不等于能用**：改过任何 `.click(...)` 之后，在测试实例上把那个按钮真的触发一次，确认日志框拿到的是命令输出，
