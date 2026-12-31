@@ -52,4 +52,12 @@ if (Get-Command uv -ErrorAction SilentlyContinue) {
     Invoke-Step "torch install" { .venv\Scripts\python.exe -m pip install $TorchSpec torchvision --index-url $Index }
     Invoke-Step "kohakumoss install" { .venv\Scripts\python.exe -m pip install @Pkg $TorchSpec --extra-index-url $Index }
 }
+
+# WebUI dependencies (gradio / pandas / tensorboard), not part of the kohakumoss extras.
+if (Get-Command uv -ErrorAction SilentlyContinue) {
+    Invoke-Step "webui deps install" { uv pip install gradio pandas tensorboard }
+} else {
+    Invoke-Step "webui deps install" { .venv\Scripts\python.exe -m pip install gradio pandas tensorboard }
+}
+
 .venv\Scripts\kohakumoss-doctor.exe

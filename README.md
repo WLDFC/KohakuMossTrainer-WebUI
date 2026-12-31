@@ -42,21 +42,19 @@ powershell -ExecutionPolicy Bypass -File scripts\install\install.ps1
 ```
 
 脚本会：检测 GPU 与驱动 → 选择对应的 torch 源（cu130 / cu128 / cu126 / xpu / cpu）→ 创建 `.venv`（Python 3.12）
-→ 安装 torch 与 kohakumoss → 运行 `kohakumoss-doctor` 环境诊断。
+→ 安装 torch 与 kohakumoss → 安装 WebUI 依赖（`gradio`、`pandas`、`tensorboard`）→ 运行 `kohakumoss-doctor` 环境诊断。
 
-### 2. 安装 WebUI 额外依赖
+安装完成后 `.venv` 约 3.7 GB（含 torch cu130 与全部依赖；cpu 版会小一些），模型权重另计。
 
-WebUI 还需要 `gradio`、`pandas`（可选 `tensorboard`，不装时只是训练监控页的 TensorBoard 按钮不可用）：
+如果只补装 WebUI 依赖（例如旧环境）：
 
 ```powershell
-# 使用 uv 安装的环境（默认）
 uv pip install --python .venv\Scripts\python.exe gradio pandas tensorboard
-
-# 或使用虚拟环境里的 pip
+# 没有 uv 时：
 .venv\Scripts\python.exe -m pip install gradio pandas tensorboard
 ```
 
-### 3. 下载模型权重
+### 2. 下载模型权重
 
 ComfyUI 布局（约 15 GB，int8 DiT + 文本编码器 + VAE）：
 
